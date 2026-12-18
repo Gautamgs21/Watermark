@@ -55,14 +55,39 @@ input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-rad
 .hint{font-size:12px;color:var(--muted)}
 .bar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .num{font-variant-numeric:tabular-nums}
-@media(max-width:900px){main{grid-template-columns:1fr;padding:12px}header{padding:0 12px}}
+html{-webkit-text-size-adjust:100%}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#status:empty{display:none}#status{margin:10px 0}
+.ov{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:#fff;text-align:center}
+.ov img{max-width:100%;max-height:68vh;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+@media(max-width:900px){
+ main{grid-template-columns:1fr;padding:8px 10px 150px;gap:10px}
+ header{height:56px;padding:0 12px}
+ h1{font-size:16px}
+ .btn{height:44px;font-size:14px}.icon{width:44px}
+ .card{padding:14px}
+ .stage{position:sticky;top:calc(56px + env(safe-area-inset-top,0px));z-index:5;min-height:0;gap:8px;padding:10px}
+ .bar h2,.tip{display:none}
+ .canvaswrap{min-height:0;padding:6px}
+ canvas{max-height:30vh}
+ .drop{padding:20px 12px}
+ input[type=text],select{height:44px;font-size:16px}
+ input[type=color]{width:56px;height:44px}
+ input[type=range]{height:34px}
+ .seg button{height:40px;font-size:14px}
+ .grid9{grid-template-columns:repeat(3,44px);gap:4px}.grid9 button{height:44px}
+ .chk{min-height:36px;font-size:14px}.chk input{width:22px;height:22px}
+ label,.lbl{font-size:13px}
+ .expwrap{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+ .expwrap h2{display:none}
+ #status{margin:0 0 8px;text-align:center}
+ .exports{margin-top:0}
+}
 </style>
 </head>
 <body>
 <header>
   <h1>Watermark Studio</h1>
-  <button class="btn" id="cam">Take photo</button>
-  <button class="btn" id="pick">Choose image</button>
   <button class="btn icon" id="theme" aria-label="Toggle light or dark theme" title="Toggle theme">◐</button>
   <input type="file" id="file" accept="image/*" hidden>
   <input type="file" id="camfile" accept="image/*" capture="environment" hidden>
@@ -71,11 +96,12 @@ input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-rad
 <main>
   <section class="card stage">
     <div class="bar"><h2 style="margin:0">Preview</h2><span class="hint num" id="info">No image loaded</span></div>
+    <div class="actions"><button class="btn" id="cam">Take photo</button><button class="btn" id="pick">Choose image</button></div>
     <div class="canvaswrap">
       <div class="drop on" id="drop"><b>Drop an image here</b>or click to browse, or use Take photo to open your phone camera.</div>
       <canvas id="cv" hidden></canvas>
     </div>
-    <div class="hint">Tip: drag on the preview to move the watermark.</div>
+    <div class="hint tip">Tip: drag on the preview to move the watermark.</div>
   </section>
   <aside class="card">
     <h2>Watermark</h2>
@@ -108,12 +134,14 @@ input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-rad
     <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="tile"> Repeat across the whole image</label>
     <div class="row" id="gapRow" hidden><div class="lbl">Tile gap <output id="o_gap"></output></div><input type="range" id="gap" min="0" max="300" step="5" value="60"></div>
 
+    <div class="expwrap">
     <h2 style="margin-top:20px">Export</h2>
+    <div id="status" role="status"></div>
     <div class="exports">
       <button class="btn pri" id="png" disabled>Save PNG</button>
       <button class="btn pri" id="pdf" disabled>Save PDF</button>
     </div>
-    <div style="margin-top:10px" id="status"></div>
+    </div>
   </aside>
 </main>
 <script>
@@ -161,7 +189,7 @@ function load(f){
   var u=URL.createObjectURL(f),i=new Image();
   i.onload=function(){
     img=i;name=nextName||f.name.replace(/\.[^.]+$/,'')||'image';nextName=null;
-    var s=Math.min(1,4000/Math.max(i.width,i.height));
+    var s=Math.min(1,4000/Math.max(i.width,i.height),Math.sqrt(12e6/(i.width*i.height)));
     cv.width=Math.round(i.width*s);cv.height=Math.round(i.height*s);
     cv.hidden=false;$('drop').classList.remove('on');
     $('png').disabled=$('pdf').disabled=false;
@@ -210,10 +238,36 @@ cv.addEventListener('pointermove',function(e){if(drag)move(e)});
 cv.addEventListener('pointerup',function(){drag=false});
 function status(msg,ok){$('status').innerHTML='';var s=document.createElement('span');s.className='badge '+(ok?'ok':'bad');s.textContent=msg;$('status').appendChild(s)}
 async function save(filename,data){
-  var d=null;try{d=await claude.use('downloads')}catch(e){}
-  if(!d){status('Saving is unavailable here. Open the page in claude.ai to export.',false);return}
-  try{await d.save({filename:filename,data:data});status('Saved '+filename,true)}
-  catch(e){status(e&&e.code==='declined'?'Save cancelled':'Could not save: '+((e&&e.message)||'error'),false)}
+  var d=null;
+  if(typeof claude==='undefined'){
+    var isTouch=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if(!isTouch){
+      var a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;
+      document.body.appendChild(a);a.click();a.remove();status('Saved '+filename,true);return;
+    }
+  }else{try{d=await claude.use('downloads')}catch(e){}}
+  if(d){
+    try{await d.save({filename:filename,data:data});status('Saved '+filename,true);return}
+    catch(e){if(e&&e.code==='declined'){status('Save cancelled',false);return}}
+  }
+  await fallback(filename,data);
+}
+async function fallback(filename,data){
+  try{
+    var f=new File([data],filename,{type:data.type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      await navigator.share({files:[f],title:filename});status('Choose Save to Files or Save Image in the share sheet',true);return;
+    }
+  }catch(e){if(e&&e.name==='AbortError'){status('Save cancelled',false);return}}
+  if(data.type==='image/png'){overlay();return}
+  status('PDF saving is not available in this view. Open the page in Safari or the Claude app.',false);
+}
+function overlay(){
+  var o=document.createElement('div');o.className='ov';
+  var im=new Image();im.src=cv.toDataURL('image/png');im.alt='Watermarked image';
+  var p=document.createElement('p');p.textContent='Press and hold the image, then tap Save to Photos.';
+  var b=document.createElement('button');b.className='btn';b.textContent='Close';b.onclick=function(){o.remove()};
+  o.appendChild(im);o.appendChild(p);o.appendChild(b);document.body.appendChild(o);
 }
 $('png').onclick=function(){cv.toBlob(function(b){save(name+'-watermarked.png',b)},'image/png')};
 $('pdf').onclick=function(){
