@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watermark Studio</title>
+<meta name="claude:search" content="Watermark Studio is an image watermark editor. Upload a photo, add text or logo watermark, change colour, rotation, stretch, spacing, opacity and position, then export as PNG or PDF. Looks like a clean fintech dashboard with a canvas preview and a controls panel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#F7F9FC;--surface:#FFFFFF;--well:#F1F5F9;--brand:#002970;--brand-h:#001D52;--on-brand:#FFFFFF;--accent:#00BAF2;--tint:rgba(0,186,242,.12);--text:#0F172A;--muted:#475569;--line:#E2E8F0;--shadow:0 1px 2px rgba(15,23,42,.04);--ok:#15803D;--ok-bg:#DCFCE7;--bad:#B91C1C;--bad-bg:#FEE2E2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B0F19;--surface:#111827;--well:#1E293B;--brand:#38BDF8;--brand-h:#0EA5E9;--on-brand:#0B0F19;--tint:rgba(0,186,242,.16);--text:#F8FAFC;--muted:#94A3B8;--line:#1E293B;--shadow:none;--ok:#4ADE80;--ok-bg:rgba(22,163,74,.18);--bad:#F87171;--bad-bg:rgba(220,38,38,.18);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0B0F19;--surface:#111827;--well:#1E293B;--brand:#38BDF8;--brand-h:#0EA5E9;--on-brand:#0B0F19;--tint:rgba(0,186,242,.16);--text:#F8FAFC;--muted:#94A3B8;--line:#1E293B;--shadow:none;--ok:#4ADE80;--ok-bg:rgba(22,163,74,.18);--bad:#F87171;--bad-bg:rgba(220,38,38,.18);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 'Inter','Roboto',sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;height:64px;display:flex;align-items:center;gap:12px;padding:0 24px;background:var(--surface);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+h1{font:700 18px 'Aptos Display','Inter',sans-serif;letter-spacing:-.02em;margin:0;flex:1}
+h2{font:600 15px 'Aptos Display','Inter',sans-serif;letter-spacing:-.02em;margin:0 0 14px}
+.btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:500 13px 'Inter',sans-serif;cursor:pointer}
+.btn:hover{background:var(--well)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.btn.pri:hover{background:var(--brand-h)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.icon{width:36px;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding:20px 24px;max-width:1400px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:20px}
+.stage{display:flex;flex-direction:column;gap:14px;min-height:480px}
+.canvaswrap{flex:1;display:flex;align-items:center;justify-content:center;background:var(--well);border:1px solid var(--line);border-radius:8px;padding:12px;min-height:420px;overflow:auto}
+canvas{max-width:100%;max-height:70vh;height:auto;background:#fff;border-radius:4px;touch-action:none;cursor:move}
+.drop{display:none;text-align:center;color:var(--muted);padding:40px 20px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;width:100%}
+.drop.on{display:block}.drop.over{border-color:var(--accent);background:var(--tint)}
+.drop b{display:block;color:var(--text);font:600 16px 'Aptos Display','Inter',sans-serif;margin-bottom:4px}
+.row{display:grid;gap:6px;margin-bottom:14px}
+label,.lbl{font-size:12px;color:var(--muted);font-weight:500;display:flex;justify-content:space-between}
+.lbl output{font-variant-numeric:tabular-nums;color:var(--text)}
+input[type=text],select{width:100%;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--well);color:var(--text);font:400 14px 'Inter',sans-serif}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--well);padding:2px;cursor:pointer}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.inline{display:flex;gap:10px;align-items:center}
+.seg{display:flex;background:var(--well);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;height:30px;border:0;border-radius:6px;background:none;color:var(--muted);font:500 13px 'Inter',sans-serif;cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--brand);box-shadow:0 0 0 1px var(--accent)}
+.grid9{display:grid;grid-template-columns:repeat(3,32px);gap:4px}
+.grid9 button{height:32px;border:1px solid var(--line);border-radius:8px;background:var(--well);cursor:pointer}
+.grid9 button:hover{background:var(--tint);border-color:var(--accent)}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text)}
+.exports{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.badge{display:inline-block;border-radius:9999px;padding:2px 10px;font-size:12px;font-weight:500}
+.badge.ok{color:var(--ok);background:var(--ok-bg)}.badge.bad{color:var(--bad);background:var(--bad-bg)}
+.hint{font-size:12px;color:var(--muted)}
+.bar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.num{font-variant-numeric:tabular-nums}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px}header{padding:0 12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Watermark Studio</h1>
+  <button class="btn" id="cam">Take photo</button>
+  <button class="btn" id="pick">Choose image</button>
+  <button class="btn icon" id="theme" aria-label="Toggle light or dark theme" title="Toggle theme">◐</button>
+  <input type="file" id="file" accept="image/*" hidden>
+  <input type="file" id="camfile" accept="image/*" capture="environment" hidden>
+  <input type="file" id="logo" accept="image/*" hidden>
+</header>
+<main>
+  <section class="card stage">
+    <div class="bar"><h2 style="margin:0">Preview</h2><span class="hint num" id="info">No image loaded</span></div>
+    <div class="canvaswrap">
+      <div class="drop on" id="drop"><b>Drop an image here</b>or click to browse, or use Take photo to open your phone camera.</div>
+      <canvas id="cv" hidden></canvas>
+    </div>
+    <div class="hint">Tip: drag on the preview to move the watermark.</div>
+  </section>
+  <aside class="card">
+    <h2>Watermark</h2>
+    <div class="seg" style="margin-bottom:14px"><button class="on" data-mode="text">Text</button><button data-mode="logo">Logo image</button></div>
+    <div id="textBox">
+      <div class="row"><label for="txt">Text</label><input type="text" id="txt" value="CONFIDENTIAL"></div>
+      <div class="split">
+        <div class="row"><label for="font">Font</label><select id="font"><option value="Inter">Inter</option><option value="Roboto">Roboto</option><option value="Aptos Display">Aptos Display</option><option value="Aptos Serif">Aptos Serif</option></select></div>
+        <div class="row"><label for="col">Colour</label><input type="color" id="col" value="#00BAF2"></div>
+      </div>
+      <label class="chk" style="margin-bottom:14px"><input type="checkbox" id="bold" checked> Bold</label>
+    </div>
+    <div id="logoBox" hidden><div class="row"><button class="btn" id="pickLogo">Choose logo image</button><span class="hint" id="logoInfo">No logo chosen</span></div></div>
+
+    <div class="row"><div class="lbl">Size <output id="o_size"></output></div><input type="range" id="size" min="2" max="80" step="0.5" value="12"></div>
+    <div class="row"><div class="lbl">Length, letter spacing <output id="o_ls"></output></div><input type="range" id="ls" min="-5" max="60" step="1" value="4"></div>
+    <div class="row"><div class="lbl">Stretch width <output id="o_sx"></output></div><input type="range" id="sx" min="20" max="400" step="5" value="100"></div>
+    <div class="row"><div class="lbl">Stretch height <output id="o_sy"></output></div><input type="range" id="sy" min="20" max="400" step="5" value="100"></div>
+    <div class="row"><div class="lbl">Rotation <output id="o_rot"></output></div><input type="range" id="rot" min="-180" max="180" step="1" value="-30"></div>
+    <div class="row"><div class="lbl">Opacity <output id="o_op"></output></div><input type="range" id="op" min="3" max="100" step="1" value="35"></div>
+
+    <h2 style="margin-top:20px">Position</h2>
+    <div class="inline" style="align-items:flex-start;margin-bottom:14px">
+      <div class="grid9" id="g9" aria-label="Quick positions"></div>
+      <div style="flex:1">
+        <div class="row" style="margin-bottom:8px"><div class="lbl">Horizontal <output id="o_px"></output></div><input type="range" id="px" min="0" max="100" value="50"></div>
+        <div class="row" style="margin-bottom:0"><div class="lbl">Vertical <output id="o_py"></output></div><input type="range" id="py" min="0" max="100" value="50"></div>
+      </div>
+    </div>
+    <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="tile"> Repeat across the whole image</label>
+    <div class="row" id="gapRow" hidden><div class="lbl">Tile gap <output id="o_gap"></output></div><input type="range" id="gap" min="0" max="300" step="5" value="60"></div>
+
+    <h2 style="margin-top:20px">Export</h2>
+    <div class="exports">
+      <button class="btn pri" id="png" disabled>Save PNG</button>
+      <button class="btn pri" id="pdf" disabled>Save PDF</button>
+    </div>
+    <div style="margin-top:10px" id="status"></div>
+  </aside>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var cv=$('cv'),ctx=cv.getContext('2d'),img=null,logo=null,mode='text',name='image',nextName=null;
+var ids=['txt','font','col','size','ls','sx','sy','rot','op','px','py','gap'];
+var suf={size:'% of width',ls:' px',sx:'%',sy:'%',rot:'°',op:'%',px:'%',py:'%',gap:' px'};
+function v(i){return $(i).value}
+function labels(){Object.keys(suf).forEach(function(k){var o=$('o_'+k);if(o)o.textContent=v(k)+suf[k]})}
+function draw(){
+  if(!img)return;
+  var w=cv.width,h=cv.height;
+  ctx.clearRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+  var px=+v('size')/100*w,sx=+v('sx')/100,sy=+v('sy')/100,rot=+v('rot')*Math.PI/180,tile=$('tile').checked;
+  ctx.save();ctx.globalAlpha=+v('op')/100;ctx.fillStyle=v('col');ctx.textAlign='center';ctx.textBaseline='middle';
+  var tw,th;
+  if(mode==='text'){
+    var t=v('txt')||' ';
+    ctx.font=($('bold').checked?'700 ':'400 ')+px+'px "'+v('font')+'", '+(v('font')==='Aptos Serif'?'Georgia, serif':'Inter, Roboto, sans-serif');
+    try{ctx.letterSpacing=(+v('ls')/100*px)+'px'}catch(e){}
+    tw=ctx.measureText(t).width;th=px;
+  }else{
+    if(!logo){ctx.restore();return}
+    th=px;tw=px*logo.width/logo.height;
+  }
+  function one(){
+    ctx.scale(sx,sy);
+    if(mode==='text')ctx.fillText(v('txt')||' ',0,0);else ctx.drawImage(logo,-tw/2,-th/2,tw,th);
+  }
+  if(tile){
+    var stepX=tw*sx+ +v('gap')/100*w*0.2+ +v('gap'),stepY=th*sy*1.6+ +v('gap');
+    ctx.translate(w/2,h/2);ctx.rotate(rot);
+    var R=Math.hypot(w,h)/2+stepX,row=0;
+    for(var y=-R;y<=R;y+=stepY,row++){
+      for(var x=-R+(row%2?stepX/2:0);x<=R;x+=stepX){ctx.save();ctx.translate(x,y);one();ctx.restore()}
+    }
+  }else{
+    ctx.translate(+v('px')/100*w,+v('py')/100*h);ctx.rotate(rot);one();
+  }
+  ctx.restore();
+}
+function load(f){
+  if(!f||!/^image\//.test(f.type))return;
+  var u=URL.createObjectURL(f),i=new Image();
+  i.onload=function(){
+    img=i;name=nextName||f.name.replace(/\.[^.]+$/,'')||'image';nextName=null;
+    var s=Math.min(1,4000/Math.max(i.width,i.height));
+    cv.width=Math.round(i.width*s);cv.height=Math.round(i.height*s);
+    cv.hidden=false;$('drop').classList.remove('on');
+    $('png').disabled=$('pdf').disabled=false;
+    $('info').textContent=cv.width+' × '+cv.height+' px';
+    draw();
+  };
+  i.src=u;
+}
+$('pick').onclick=$('drop').onclick=function(){$('file').click()};
+$('file').onchange=function(e){load(e.target.files[0])};
+$('cam').onclick=function(){$('camfile').value='';$('camfile').click()};
+$('camfile').onchange=function(e){var f=e.target.files[0];if(f){nextName='photo-'+Date.now();load(f)}};
+var dz=$('drop');
+['dragover','dragenter'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();dz.classList.add('over')})});
+['dragleave','drop'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();dz.classList.remove('over')})});
+document.addEventListener('drop',function(e){load(e.dataTransfer.files[0])});
+$('pickLogo').onclick=function(){$('logo').click()};
+$('logo').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;var i=new Image();
+  i.onload=function(){logo=i;$('logoInfo').textContent=f.name;draw()};i.src=URL.createObjectURL(f);
+};
+ids.concat(['bold','tile']).forEach(function(i){$(i).addEventListener('input',function(){
+  if(i==='tile')$('gapRow').hidden=!$('tile').checked;
+  labels();draw();
+})});
+document.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){
+  mode=b.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(function(x){x.classList.toggle('on',x===b)});
+  $('textBox').hidden=mode!=='text';$('logoBox').hidden=mode!=='logo';draw();
+}});
+var g=$('g9');
+for(var r=0;r<3;r++)for(var c=0;c<3;c++)(function(r,c){
+  var b=document.createElement('button');b.setAttribute('aria-label','Position '+(r*3+c+1));
+  b.onclick=function(){$('px').value=[15,50,85][c];$('py').value=[15,50,85][r];$('tile').checked=false;$('gapRow').hidden=true;labels();draw()};
+  g.appendChild(b);
+})(r,c);
+var drag=false;
+function move(e){
+  var b=cv.getBoundingClientRect();
+  $('px').value=Math.max(0,Math.min(100,(e.clientX-b.left)/b.width*100)).toFixed(0);
+  $('py').value=Math.max(0,Math.min(100,(e.clientY-b.top)/b.height*100)).toFixed(0);
+  labels();draw();
+}
+cv.addEventListener('pointerdown',function(e){if($('tile').checked)return;drag=true;cv.setPointerCapture(e.pointerId);move(e)});
+cv.addEventListener('pointermove',function(e){if(drag)move(e)});
+cv.addEventListener('pointerup',function(){drag=false});
+function status(msg,ok){$('status').innerHTML='';var s=document.createElement('span');s.className='badge '+(ok?'ok':'bad');s.textContent=msg;$('status').appendChild(s)}
+async function save(filename,data){
+  var d=null;try{d=await claude.use('downloads')}catch(e){}
+  if(!d){status('Saving is unavailable here. Open the page in claude.ai to export.',false);return}
+  try{await d.save({filename:filename,data:data});status('Saved '+filename,true)}
+  catch(e){status(e&&e.code==='declined'?'Save cancelled':'Could not save: '+((e&&e.message)||'error'),false)}
+}
+$('png').onclick=function(){cv.toBlob(function(b){save(name+'-watermarked.png',b)},'image/png')};
+$('pdf').onclick=function(){
+  if(!window.jspdf){status('PDF library did not load',false);return}
+  var w=cv.width,h=cv.height,doc=new window.jspdf.jsPDF({orientation:w>=h?'l':'p',unit:'px',format:[w,h],compress:true});
+  doc.addImage(cv.toDataURL('image/jpeg',0.93),'JPEG',0,0,w,h);
+  save(name+'-watermarked.pdf',doc.output('blob'));
+};
+$('theme').onclick=function(){
+  var r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+  r.dataset.theme=dark?'light':'dark';
+};
+labels();
+})();
+</script>
+</body>
+</html>
